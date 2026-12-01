@@ -28,6 +28,8 @@ export const useGetSnippetById = (id: string) => {
 
   return useQuery<Snippet | undefined, Error>(['snippet', id], () => snippetOperations.getSnippetById(id), {
     enabled: !!id, // This query will not execute until the id is provided
+    // linting runs asynchronously after every save: keep asking until its result (and its violations) is there
+    refetchInterval: (data) => data?.compliance === 'pending' ? 3000 : false,
   });
 };
 

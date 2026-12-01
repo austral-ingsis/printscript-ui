@@ -13,6 +13,7 @@ import {useFormatSnippet, useGetSnippetById, useShareSnippet} from "../utils/que
 import {Bòx} from "../components/snippet-table/SnippetBox.tsx";
 import {BugReport, Delete, Download, Save, Share} from "@mui/icons-material";
 import {ShareSnippetModal} from "../components/snippet-detail/ShareSnippetModal.tsx";
+import {LintViolations} from "../components/snippet-detail/LintViolations.tsx";
 import {TestSnippetModal} from "../components/snippet-test/TestSnippetModal.tsx";
 import {Snippet} from "../utils/snippet.ts";
 import {SnippetExecution} from "./SnippetExecution.tsx";
@@ -70,11 +71,13 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
     }
   })
 
+  // Only when the saved content changes: a lint result arriving later must not overwrite what is being typed.
+  const savedContent = snippet?.content
   useEffect(() => {
-    if (snippet) {
-      setCode(snippet.content);
+    if (savedContent !== undefined) {
+      setCode(savedContent);
     }
-  }, [snippet]);
+  }, [savedContent]);
 
   async function handleShareSnippet(userId: string) {
     shareSnippet({snippetId: id, userId}, {
@@ -142,6 +145,7 @@ export const SnippetDetail = (props: SnippetDetailProps) => {
               {`Could not save snippet.\n${snippetErrorMessage(saveError)}`}
             </Alert>}
             {isFormatError && <Alert severity="error" sx={{whiteSpace: 'pre-line'}}>{snippetErrorMessage(formatError)}</Alert>}
+            <LintViolations violations={snippet?.violations} hasUnsavedChanges={snippet?.content !== code}/>
             <Box display={"flex"} gap={2}>
               <Bòx flex={1} height={"fit-content"} overflow={"none"} minHeight={"500px"} bgcolor={'black'} color={'white'} code={code}>
                 <Editor
