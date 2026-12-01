@@ -20,7 +20,10 @@ export const useSnippetsOperations = () => {
 export const useGetSnippets = (page: number = 0, pageSize: number = 10, snippetName?: string) => {
   const snippetOperations = useSnippetsOperations()
 
-  return useQuery<PaginatedSnippets, Error>(['listSnippets', page,pageSize,snippetName], () => snippetOperations.listSnippetDescriptors(page, pageSize,snippetName));
+  return useQuery<PaginatedSnippets, Error>(['listSnippets', page,pageSize,snippetName], () => snippetOperations.listSnippetDescriptors(page, pageSize,snippetName), {
+    // lint runs async after create/save: keep polling until no listed snippet is pending
+    refetchInterval: (data) => data?.snippets.some(s => s.compliance === 'pending') ? 2000 : false,
+  });
 };
 
 export const useGetSnippetById = (id: string) => {
@@ -42,10 +45,15 @@ export const useUpdateSnippetById = ({onSuccess}: {onSuccess: () => void}): UseM
   updateSnippet: UpdateSnippet
 }> => {
   const snippetOperations = useSnippetsOperations()
+  const queryClient = useQueryClient()
 
   return useMutation<Snippet, Error, { id: string; updateSnippet: UpdateSnippet }>(
       ({id, updateSnippet}) => snippetOperations.updateSnippetById(id, updateSnippet),{
-        onSuccess,
+        onSuccess: () => {
+          // saving re-lints the snippet, so the list's compliance is stale
+          queryClient.invalidateQueries('listSnippets')
+          return onSuccess()
+        },
     }
   );
 };
@@ -141,9 +149,11 @@ export const useModifyLintingRules = ({onSuccess}: {onSuccess: () => void}) => {
 
 export const useFormatSnippet = () => {
   const snippetOperations = useSnippetsOperations()
+  const queryClient = useQueryClient()
 
   return useMutation<string, Error, {snippetId: string; content: string}>(
-      ({snippetId, content}) => snippetOperations.formatSnippet(snippetId, content)
+      ({snippetId, content}) => snippetOperations.formatSnippet(snippetId, content),
+      {onSuccess: () => queryClient.invalidateQueries('listSnippets')}
   );
 }
 
