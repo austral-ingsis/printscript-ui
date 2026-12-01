@@ -6,8 +6,11 @@ export function loginViaAuth0Ui(username: string, password: string) {
       `https://${Cypress.expose('AUTH0_DOMAIN')}`,
       {args: {username, password}},
       ({username, password}) => {
-        cy.get('input#username').type(username)
+        // Auth0 autofocuses #username when its JS loads; typing before that sends the password into the email field
+        cy.get('input#username').should('have.focus').type(username)
+        cy.get('input#username').should('have.value', username)
         cy.get('input#password').type(password, {log: false})
+        cy.get('input#password').invoke('val').should('not.be.empty')
         cy.get('button[type=submit][name=action]').filter(':visible').first().click()
       }
   )
