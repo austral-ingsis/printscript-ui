@@ -1,0 +1,77 @@
+name: E2E
+
+# Runs every Cypress spec against a deployed environment, once the new images are live there:
+# - dev:  after each deploy to dev (a push to main/master of any service), notified by snippet-searcher-infra
+# - prod: after each deploy to prod (a release), same notification
+# - by hand: Actions > E2E > Run workflow
+on:
+  repository_dispatch:
+    types: [deployed]
+  workflow_dispatch:
+    inputs:
+      env:
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+
+# One run per environment at a time: specs share the test users (and their rules), so runs must not overlap
+concurrency:
+  group: e2e-${{ github.event.client_payload.env || inputs.env }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Environment dev / prod: var VITE_AUTH0_DOMAIN (already used by the CD) and the test users' secrets
+    # AUTH0_USERNAME, AUTH0_PASSWORD, AUTH0_USERNAME_2, AUTH0_PASSWORD_2
+    environment: ${{ github.event.client_payload.env || inputs.env }}
+    env:
+      ENV: ${{ github.event.client_payload.env || inputs.env }}
+    steps:
+      - name: Check environment
+        run: |
+          if [[ "$ENV" != "dev" && "$ENV" != "prod" ]]; then
+            echo "::error::Unknown environment '$ENV' (expected dev or prod)"
+            exit 1
+          fi
+
+      # shortcut: always the specs of master's tip, also for prod; pin them to the released tag if prod ever lags
+      # behind master enough for the specs to test features it does not have yet.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+
+      # Services may still be starting right after a deploy: wait until the API answers (401 = up, no token sent)
+      - name: Wait for the environment
+        run: |
+          url="${{ env.ENV == 'prod' && 'https://g16-snippet.duckdns.org' || 'https://dev-g16-snippet.duckdns.org' }}/api/snippets"
+          for _ in $(seq 1 36); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || true)
+            [[ "$code" == "401" ]] && exit 0
+            echo "API answered $code, retrying in 5s"
+            sleep 5
+          done
+          echo "::error::$url did not come up in 3 minutes"
+          exit 1
+
+      - uses: cypress-io/github-action@v6
+        env:
+          VITE_AUTH0_DOMAIN: ${{ vars.VITE_AUTH0_DOMAIN }}
+          AUTH0_USERNAME: ${{ secrets.AUTH0_USERNAME }}
+          AUTH0_PASSWORD: ${{ secrets.AUTH0_PASSWORD }}
+          AUTH0_USERNAME_2: ${{ secrets.AUTH0_USERNAME_2 }}
+          AUTH0_PASSWORD_2: ${{ secrets.AUTH0_PASSWORD_2 }}
+        with:
+          command: npm run e2e:${{ env.ENV }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: cypress-screenshots-${{ env.ENV }}
+          path: cypress/screenshots

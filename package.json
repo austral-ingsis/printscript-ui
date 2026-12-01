@@ -12,8 +12,9 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "cypress": "cypress open",
-    "e2e:dev": "FRONTEND_URL=https://dev-g16-snippet.duckdns.org cypress run --spec 'cypress/e2e/{protectedRoutes,snippetCrud,snippetFileAndFormat,snippetShare}.cy.ts'",
-    "e2e:prod": "FRONTEND_URL=https://g16-snippet.duckdns.org cypress run --spec 'cypress/e2e/{protectedRoutes,snippetCrud,snippetFileAndFormat,snippetShare}.cy.ts'"
+    "e2e:local": "FRONTEND_URL=http://localhost:5173 cypress run --spec cypress/e2e/snippetValidation.cy.ts",
+    "e2e:dev": "FRONTEND_URL=https://dev-g16-snippet.duckdns.org cypress run",
+    "e2e:prod": "FRONTEND_URL=https://g16-snippet.duckdns.org cypress run"
   },
   "dependencies": {
     "@auth0/auth0-react": "^2.2.4",

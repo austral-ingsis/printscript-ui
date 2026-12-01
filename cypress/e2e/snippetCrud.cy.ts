@@ -62,6 +62,14 @@ describe('Snippet lifecycle', () => {
     cy.get('textarea').first().should('have.value', editedCode)
   })
 
+  it('downloads the saved code as a .prs file', () => {
+    searchAndOpen()
+    cy.get('a[download]').should('have.attr', 'download', `${name}.prs`)
+        .invoke('attr', 'href')
+        .then(href => cy.window().then(win => win.fetch(href as string).then(r => r.text())))
+        .should('eq', editedCode)
+  })
+
   it('deletes the snippet', () => {
     cy.intercept('DELETE', '**/api/snippets/*').as('delete')
     searchAndOpen()

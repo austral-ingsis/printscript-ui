@@ -13,3 +13,28 @@ jobs:
           node-version: '22.x'
       - run: npm ci
       - run: npm run build
+
+  # Specs that need no deployed environment: the real screens against mocked HTTP, served by the Vite dev server
+  e2e-local:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - run: npm ci
+      - name: Start the Vite dev server
+        run: |
+          npm run dev > vite.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -s -o /dev/null http://localhost:5173 && exit 0
+            sleep 2
+          done
+          cat vite.log
+          exit 1
+      - run: npm run e2e:local
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: cypress-screenshots-local
+          path: cypress/screenshots
