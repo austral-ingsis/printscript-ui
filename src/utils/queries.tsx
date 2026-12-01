@@ -52,9 +52,11 @@ export const useUpdateSnippetById = ({onSuccess}: {onSuccess: () => void}): UseM
 
   return useMutation<Snippet, Error, { id: string; updateSnippet: UpdateSnippet }>(
       ({id, updateSnippet}) => snippetOperations.updateSnippetById(id, updateSnippet),{
-        onSuccess: () => {
+        onSuccess: (_, {id}) => {
           // saving re-lints the snippet, so the list's compliance is stale
           queryClient.invalidateQueries('listSnippets')
+          // and the backend runs its tests again, so the results the test modal holds are stale too
+          queryClient.invalidateQueries(['testResults', id])
           return onSuccess()
         },
     }
@@ -187,7 +189,13 @@ export const useFormatSnippet = () => {
 
   return useMutation<string, Error, {snippetId: string; content: string}>(
       ({snippetId, content}) => snippetOperations.formatSnippet(snippetId, content),
-      {onSuccess: () => queryClient.invalidateQueries('listSnippets')}
+      {
+        onSuccess: (_, {snippetId}) => {
+          // formatting first saves the unsaved edits, which runs the tests again
+          queryClient.invalidateQueries(['testResults', snippetId])
+          return queryClient.invalidateQueries('listSnippets')
+        }
+      }
   );
 }
 
