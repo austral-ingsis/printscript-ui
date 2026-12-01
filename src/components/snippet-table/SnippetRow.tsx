@@ -1,6 +1,7 @@
 import {alpha, Skeleton, styled, TableRow, TableRowProps} from "@mui/material";
 import {StyledTableCell} from "./SnippetTable.tsx";
 import {Snippet} from "../../utils/snippet.ts";
+import {SnippetTestsDot} from "../snippet-test/TestDot.tsx";
 
 const StyledTableRow = styled(TableRow)(({theme}) => ({
   backgroundColor: 'white',
@@ -42,6 +43,7 @@ export const SnippetRow = ({snippet, onClick, ...props}: { snippet: Snippet, onC
         <StyledTableCell>{snippet.language}</StyledTableCell>
         <StyledTableCell>{snippet.author}</StyledTableCell>
         <StyledTableCell>{snippet.compliance}</StyledTableCell>
+        <StyledTableCell><SnippetTestsDot status={snippet.testStatus}/></StyledTableCell>
       </StyledTableRow>
   )
 }
@@ -49,7 +51,7 @@ export const SnippetRow = ({snippet, onClick, ...props}: { snippet: Snippet, onC
 export const LoadingSnippetRow = () => {
   return (
       <TableRow sx={{height: '75px', padding: 0}}>
-        <StyledTableCell colSpan={4} sx={{
+        <StyledTableCell colSpan={5} sx={{
           padding: 0
         }}>
           <Skeleton height={"75px"} width={"100%"} variant={"rectangular"}/>

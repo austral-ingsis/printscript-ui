@@ -58,7 +58,7 @@ export function expectRowCompliance(name: string, compliance: string) {
   cy.visit('/')
   cy.get('input[aria-label="search"]').clear().type(name)
   cy.contains('[data-testid="snippet-row"]', name, {timeout: 10000})
-      .find('td').last().should('have.text', compliance)
+      .find('td').eq(3).should('have.text', compliance) // Name, Language, Author, Conformance, Tests
 }
 
 export type Rule = { id: string, name: string, isActive: boolean, value?: string | number | null }

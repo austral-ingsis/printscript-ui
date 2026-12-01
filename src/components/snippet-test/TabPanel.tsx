@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {TestCase} from "../../types/TestCase.ts";
+import {TestCase, TestResult} from "../../types/TestCase.ts";
 import {Autocomplete, Box, Button, Chip, TextField, Typography} from "@mui/material";
 import {BugReport, Delete, Save} from "@mui/icons-material";
 import {useTestSnippet} from "../../utils/queries.tsx";
@@ -9,11 +9,12 @@ type TabPanelProps = {
     value: number;
     snippetId: string;
     test?: TestCase;
+    result?: TestResult;
     setTestCase: (test: Partial<TestCase>) => Promise<TestCase | void>;
     removeTestCase?: (testIndex: string) => void;
 }
 
-export const TabPanel = ({value, index, snippetId, test: initialTest, setTestCase, removeTestCase}: TabPanelProps) => {
+export const TabPanel = ({value, index, snippetId, test: initialTest, result, setTestCase, removeTestCase}: TabPanelProps) => {
     const [testData, setTestData] = useState<Partial<TestCase> | undefined>(initialTest);
 
     // an edit replaces the test with a new id, so follow the prop
@@ -21,7 +22,7 @@ export const TabPanel = ({value, index, snippetId, test: initialTest, setTestCas
         if (initialTest) setTestData(initialTest)
     }, [initialTest])
 
-    const {mutateAsync: testSnippet, data} = useTestSnippet(snippetId);
+    const {mutateAsync: testSnippet, isLoading: isTesting} = useTestSnippet(snippetId);
 
 
     return (
@@ -98,11 +99,14 @@ export const TabPanel = ({value, index, snippetId, test: initialTest, setTestCas
                             Save
                         </Button>
                         <Button onClick={() => testSnippet(testData ?? {})} variant={"contained"} startIcon={<BugReport/>}
-                                disableElevation>
+                                disabled={isTesting} disableElevation>
                             Test
                         </Button>
-                        {data && (data === "success" ? <Chip label="Pass" color="success"/> :
-                            <Chip label="Fail" color="error"/>)}
+                        {/* what the backend kept of the last run, so it is still here after closing the modal */}
+                        {(isTesting || result?.status === 'RUNNING') && <Chip label="Running..."/>}
+                        {!isTesting && result?.status === 'OK' && <Chip label="Pass" color="success"/>}
+                        {!isTesting && result?.status === 'FAILED' && <Chip label="Fail" color="error"/>}
+                        {!isTesting && result?.status === 'ERROR' && <Chip label="Error" color="error"/>}
                     </Box>
                 </Box>
             )}

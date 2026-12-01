@@ -3,7 +3,7 @@ import {CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from './snippe
 import {SnippetOperations} from "./snippetOperations.ts";
 import {PaginatedUsers} from "./users.ts";
 import {SnippetServiceOperations} from "./snippetServiceOperations.ts";
-import {TestCase} from "../types/TestCase.ts";
+import {TestCase, TestResult} from "../types/TestCase.ts";
 import {FileType} from "../types/FileType.ts";
 import {Rule} from "../types/Rule.ts";
 import {useAuth0} from "@auth0/auth0-react";
@@ -21,8 +21,9 @@ export const useGetSnippets = (page: number = 0, pageSize: number = 10, snippetN
   const snippetOperations = useSnippetsOperations()
 
   return useQuery<PaginatedSnippets, Error>(['listSnippets', page,pageSize,snippetName], () => snippetOperations.listSnippetDescriptors(page, pageSize,snippetName), {
-    // lint runs async after create/save: keep polling until no listed snippet is pending
-    refetchInterval: (data) => data?.snippets.some(s => s.compliance === 'pending') ? 2000 : false,
+    // lint and the tests run async after create/save: keep polling until nothing listed is pending or running
+    refetchInterval: (data) =>
+        data?.snippets.some(s => s.compliance === 'pending' || s.testStatus === 'running') ? 2000 : false,
   });
 };
 
@@ -88,19 +89,31 @@ export const usePostTestCase = (snippetId: string) => {
 
   return useMutation<TestCase, Error, Partial<TestCase>>(
       (tc) => snippetOperations.postTestCase(snippetId, tc),
-      {onSuccess: () => queryClient.invalidateQueries(['testCases', snippetId])}
+      {
+        onSuccess: () => {
+          // a new or edited test has no result yet, which changes what the list says about the snippet
+          queryClient.invalidateQueries('listSnippets')
+          queryClient.invalidateQueries(['testResults', snippetId])
+          return queryClient.invalidateQueries(['testCases', snippetId])
+        }
+      }
   );
 };
 
 
 export const useRemoveTestCase = (snippetId: string, {onSuccess}: {onSuccess: () => void}) => {
   const snippetOperations = useSnippetsOperations()
+  const queryClient = useQueryClient()
 
   return useMutation<string, Error, string>(
       ['removeTestCase'],
       (id) => snippetOperations.removeTestCase(snippetId, id),
       {
-        onSuccess,
+        onSuccess: () => {
+          queryClient.invalidateQueries('listSnippets')
+          queryClient.invalidateQueries(['testResults', snippetId])
+          return onSuccess()
+        },
       }
   );
 };
@@ -109,10 +122,29 @@ export type TestCaseResult = "success" | "fail"
 
 export const useTestSnippet = (snippetId: string) => {
   const snippetOperations = useSnippetsOperations()
+  const queryClient = useQueryClient()
 
   return useMutation<TestCaseResult, Error, Partial<TestCase>>(
-      (tc) => snippetOperations.testSnippet(snippetId, tc)
+      (tc) => snippetOperations.testSnippet(snippetId, tc),
+      {
+        // a run covers all the tests of the snippet: show what the backend kept, here and in the list
+        onSettled: () => {
+          queryClient.invalidateQueries('listSnippets')
+          return queryClient.invalidateQueries(['testResults', snippetId])
+        }
+      }
   )
+}
+
+// The last result of each test of the snippet. The backend keeps them, so they are there when the modal is reopened
+// and also after the automatic run that follows every save.
+export const useGetTestResults = (snippetId: string) => {
+  const snippetOperations = useSnippetsOperations()
+
+  return useQuery<TestResult[], Error>(['testResults', snippetId], () => snippetOperations.getTestResults(snippetId), {
+    // a run is asynchronous: keep asking while some test is still running
+    refetchInterval: (data) => data?.some(r => r.status === 'RUNNING') ? 2000 : false,
+  })
 }
 
 

@@ -1,6 +1,6 @@
 import {CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet'
 import {PaginatedUsers} from "./users.ts";
-import {TestCase} from "../types/TestCase.ts";
+import {TestCase, TestResult} from "../types/TestCase.ts";
 import {TestCaseResult} from "./queries.tsx";
 import {FileType} from "../types/FileType.ts";
 import {Rule} from "../types/Rule.ts";
@@ -33,6 +33,8 @@ export interface SnippetOperations {
   deleteSnippet(id: string): Promise<string>
 
   testSnippet(snippetId: string, testCase: Partial<TestCase>): Promise<TestCaseResult>
+
+  getTestResults(snippetId: string): Promise<TestResult[]>
 
   getFileTypes(): Promise<FileType[]>
 

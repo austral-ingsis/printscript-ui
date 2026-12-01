@@ -1,9 +1,17 @@
 import axios, {AxiosInstance} from 'axios'
 import autoBind from 'auto-bind'
 import {SnippetOperations} from './snippetOperations'
-import {ComplianceEnum, CreateSnippet, LintViolation, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet'
+import {
+  ComplianceEnum,
+  CreateSnippet,
+  LintViolation,
+  PaginatedSnippets,
+  Snippet,
+  TestStatusEnum,
+  UpdateSnippet
+} from './snippet'
 import {PaginatedUsers, User} from './users.ts'
-import {TestCase} from '../types/TestCase.ts'
+import {TestCase, TestResult} from '../types/TestCase.ts'
 import {TestCaseResult} from './queries.tsx'
 import {FileType} from '../types/FileType.ts'
 import {Rule} from '../types/Rule.ts'
@@ -20,11 +28,19 @@ const COMPLIANCE: Record<string, ComplianceEnum> = {
   INVALID: 'not-compliant',
 }
 
-type SnippetListItem = { id: string, ownerId: string, name: string, language: string, lintStatus: string }
+const TEST_STATUS: Record<string, TestStatusEnum> = {
+  NONE: 'none',
+  PENDING: 'pending',
+  RUNNING: 'running',
+  PASSED: 'passed',
+  FAILED: 'failed',
+}
+
+type SnippetListItem = { id: string, ownerId: string, name: string, language: string, lintStatus: string, testStatus?: string }
 type SnippetListResponse = { items: SnippetListItem[], page: number, size: number, total: number }
 type SnippetDetailResponse = { id: string, name: string, language: string, content: string, lintStatus: string, violations?: LintViolation[] }
 
-const toSnippet = (s: { id: string, name: string, language: string, lintStatus: string, violations?: LintViolation[] }, content = '', author = ''): Snippet => ({
+const toSnippet = (s: { id: string, name: string, language: string, lintStatus: string, violations?: LintViolation[], testStatus?: string }, content = '', author = ''): Snippet => ({
   id: s.id,
   name: s.name,
   language: s.language,
@@ -33,6 +49,7 @@ const toSnippet = (s: { id: string, name: string, language: string, lintStatus: 
   author,
   compliance: COMPLIANCE[s.lintStatus] ?? 'pending',
   violations: s.violations ?? [],
+  testStatus: s.testStatus ? TEST_STATUS[s.testStatus] : undefined,
 })
 
 type TestCaseResponse = { id: string, name: string, inputs: string[], expectedOutputs: string[] }
@@ -40,7 +57,7 @@ type TestCaseResponse = { id: string, name: string, inputs: string[], expectedOu
 const toTestCase = (t: TestCaseResponse): TestCase => ({id: t.id, name: t.name, input: t.inputs, output: t.expectedOutputs})
 
 type FormatStatusResponse = { status: 'NONE' | 'REQUESTED' | 'DONE' | 'FAILED' | 'ERROR', error: string | null }
-type TestResultResponse = { testId: string, status: 'RUNNING' | 'OK' | 'FAILED' | 'ERROR', outputs: string[], error: string | null }
+type TestResultResponse = TestResult & { outputs: string[] }
 
 const TIMED_OUT = 'Timed out'
 
@@ -179,6 +196,11 @@ export class SnippetServiceOperations implements SnippetOperations {
   async removeTestCase(snippetId: string, testId: string): Promise<string> {
     await this.http.delete(`/snippets/${snippetId}/tests/${testId}`)
     return testId
+  }
+
+  async getTestResults(snippetId: string): Promise<TestResult[]> {
+    const {data} = await this.http.get<TestResultResponse[]>(`/snippets/${snippetId}/tests/results`)
+    return data.map(({testId, status, error}) => ({testId, status, error}))
   }
 
   async testSnippet(snippetId: string, testCase: Partial<TestCase>): Promise<TestCaseResult> {
