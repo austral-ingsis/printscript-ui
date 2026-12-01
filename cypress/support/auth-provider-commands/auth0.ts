@@ -12,6 +12,7 @@ export function loginViaAuth0Ui(username: string, password: string) {
       }
   )
 
-  cy.location('origin').should('equal', Cypress.config('baseUrl'))
-  cy.contains('Printscript').should('be.visible')
+  // the redirect back from Auth0 takes longer than the default 4s on CI runners
+  cy.location('origin', {timeout: 30000}).should('equal', Cypress.config('baseUrl'))
+  cy.contains('Printscript', {timeout: 30000}).should('be.visible')
 }
