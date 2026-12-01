@@ -1,7 +1,7 @@
 import axios, {AxiosInstance} from 'axios'
 import autoBind from 'auto-bind'
 import {SnippetOperations} from './snippetOperations'
-import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet'
+import {ComplianceEnum, CreateSnippet, LintViolation, PaginatedSnippets, Snippet, UpdateSnippet} from './snippet'
 import {PaginatedUsers, User} from './users.ts'
 import {TestCase} from '../types/TestCase.ts'
 import {TestCaseResult} from './queries.tsx'
@@ -22,9 +22,9 @@ const COMPLIANCE: Record<string, ComplianceEnum> = {
 
 type SnippetListItem = { id: string, ownerId: string, name: string, language: string, lintStatus: string }
 type SnippetListResponse = { items: SnippetListItem[], page: number, size: number, total: number }
-type SnippetDetailResponse = { id: string, name: string, language: string, content: string, lintStatus: string }
+type SnippetDetailResponse = { id: string, name: string, language: string, content: string, lintStatus: string, violations?: LintViolation[] }
 
-const toSnippet = (s: { id: string, name: string, language: string, lintStatus: string }, content = '', author = ''): Snippet => ({
+const toSnippet = (s: { id: string, name: string, language: string, lintStatus: string, violations?: LintViolation[] }, content = '', author = ''): Snippet => ({
   id: s.id,
   name: s.name,
   language: s.language,
@@ -32,6 +32,7 @@ const toSnippet = (s: { id: string, name: string, language: string, lintStatus: 
   content,
   author,
   compliance: COMPLIANCE[s.lintStatus] ?? 'pending',
+  violations: s.violations ?? [],
 })
 
 type TestCaseResponse = { id: string, name: string, inputs: string[], expectedOutputs: string[] }

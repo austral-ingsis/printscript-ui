@@ -25,9 +25,18 @@ export type Snippet = CreateSnippet & {
   id: string
 } & SnippetStatus
 
+// A linting rule the snippet does not pass, and where (line and column start at 1)
+export type LintViolation = {
+  rule: string;
+  line: number;
+  column: number;
+}
+
 type SnippetStatus = {
   compliance: ComplianceEnum;
   author: string;
+  // only the snippet detail carries them; the list and the creation answer just say compliant or not
+  violations?: LintViolation[];
 }
 export type PaginatedSnippets = Pagination & {
   snippets: Snippet[]
