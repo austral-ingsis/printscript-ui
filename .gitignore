@@ -27,3 +27,6 @@ dist-ssr
 !.env.example
 next-env.d.ts
 .next
+# Cypress artifacts (generated on every run)
+cypress/screenshots/
+cypress/videos/
