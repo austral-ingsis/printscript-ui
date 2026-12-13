@@ -2,7 +2,8 @@ import {FakeSnippetOperations} from "./mock/fakeSnippetOperations.ts";
 import {ComplianceEnum, CreateSnippet, PaginatedSnippets, Snippet, UpdateSnippet} from "./snippet.ts";
 import {PaginatedUsers} from "./users.ts";
 import {FileType} from "../types/FileType.ts";
-
+import {TestCase} from "../types/TestCase.ts";
+import {TestCaseResult} from "./queries.tsx";
 
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -32,6 +33,21 @@ type ApiUser = {
     id: string;
     email: string;
 };
+
+type ApiTestCase = {
+    id: string;
+    name: string;
+    inputs: string[];
+    expectedOutputs: string[];
+};
+
+// La UI los llama input/output; la API, inputs/expectedOutputs.
+const toTestCase = (test: ApiTestCase): TestCase => ({
+    id: test.id,
+    name: test.name,
+    input: test.inputs,
+    output: test.expectedOutputs,
+});
 
 const COMPLIANCE: Record<string, ComplianceEnum> = {
     VALID: "compliant",
@@ -141,6 +157,35 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         return toSnippet(shared);
     }
 
+    async getTestCases(snippetId: string): Promise<TestCase[]> {
+        const tests = await this.request<ApiTestCase[]>(`/snippets/${snippetId}/tests`);
+        return tests.map(toTestCase);
+    }
+
+    // Con id es una edición; sin id, un test nuevo.
+    async postTestCase(snippetId: string, testCase: Partial<TestCase>): Promise<TestCase> {
+        const base = `/snippets/${snippetId}/tests`;
+        const saved = await this.request<ApiTestCase>(testCase.id ? `${base}/${testCase.id}` : base, {
+            method: testCase.id ? "PUT" : "POST",
+            body: JSON.stringify({
+                name: testCase.name,
+                inputs: testCase.input ?? [],
+                expectedOutputs: testCase.output ?? [],
+            }),
+        });
+        return toTestCase(saved);
+    }
+
+    async removeTestCase(snippetId: string, id: string): Promise<string> {
+        await this.request<void>(`/snippets/${snippetId}/tests/${id}`, {method: "DELETE"});
+        return id;
+    }
+
+    async testSnippet(snippetId: string, testCase: Partial<TestCase>): Promise<TestCaseResult> {
+        const result = await this.request<{passed: boolean}>(
+            `/snippets/${snippetId}/tests/${testCase.id}/run`, {method: "POST"});
+        return result.passed ? "success" : "fail";
+    }
 
     getFileTypes(): Promise<FileType[]> {
         return Promise.resolve([{language: "printscript", extension: "ps"}]);

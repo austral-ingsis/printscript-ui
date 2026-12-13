@@ -8,6 +8,8 @@ import {FileType} from "../types/FileType.ts";
 import {Rule} from "../types/Rule.ts";
 import {useAuth0} from "@auth0/auth0-react";
 // import {useEffect} from "react";
+import {useSnackbarContext} from "../contexts/snackbarContext.tsx";
+import {errorMessage} from "./errorMessage.ts";
 
 
 export const useSnippetsOperations = () => {
@@ -66,45 +68,49 @@ export const useShareSnippet = () => {
 };
 
 
-export const useGetTestCases = () => {
+const useShowError = () => {
+  const {createSnackbar} = useSnackbarContext()
+  return (error: Error) => createSnackbar('error', errorMessage(error))
+}
+
+export const useGetTestCases = (snippetId: string) => {
   const snippetOperations = useSnippetsOperations()
 
-  return useQuery<TestCase[] | undefined, Error>(['testCases'], () => snippetOperations.getTestCases(), {});
+  return useQuery<TestCase[] | undefined, Error>(['testCases', snippetId], () => snippetOperations.getTestCases(snippetId), {});
 };
 
-
-export const usePostTestCase = () => {
+export const usePostTestCase = (snippetId: string, {onSuccess}: {onSuccess: () => void}) => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<TestCase, Error, Partial<TestCase>>(
-      (tc) => snippetOperations.postTestCase(tc)
+      (tc) => snippetOperations.postTestCase(snippetId, tc),
+      {onSuccess, onError}
   );
 };
 
-
-export const useRemoveTestCase = ({onSuccess}: {onSuccess: () => void}) => {
+export const useRemoveTestCase = (snippetId: string, {onSuccess}: {onSuccess: () => void}) => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<string, Error, string>(
       ['removeTestCase'],
-      (id) => snippetOperations.removeTestCase(id),
-      {
-        onSuccess,
-      }
+      (id) => snippetOperations.removeTestCase(snippetId, id),
+      {onSuccess, onError}
   );
 };
 
-export type TestCaseResult = "success" | "fail"
-
-export const useTestSnippet = () => {
+export const useTestSnippet = (snippetId: string) => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<TestCaseResult, Error, Partial<TestCase>>(
-      (tc) => snippetOperations.testSnippet(tc)
+      (tc) => snippetOperations.testSnippet(snippetId, tc),
+      {onError}
   )
 }
 
-
+export type TestCaseResult = "success" | "fail"
 
 export const useGetFormatRules = () => {
   const snippetOperations = useSnippetsOperations()
