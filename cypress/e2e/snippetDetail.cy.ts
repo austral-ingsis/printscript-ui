@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- se usan al descomentar el login de Auth0
 import {AUTH0_PASSWORD, AUTH0_USERNAME, BACKEND_URL} from "../../src/utils/constants";
 import {FakeSnippetStore} from "../../src/utils/mock/fakeSnippetStore";
 
