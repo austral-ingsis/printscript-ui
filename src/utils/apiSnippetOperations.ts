@@ -94,7 +94,7 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         super();
     }
 
-    private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    private async send(path: string, init: RequestInit = {}): Promise<Response> {
         const token = await this.getToken();
         const response = await fetch(`${API_URL}${path}`, {
             ...init,
@@ -106,8 +106,12 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         if (!response.ok) {
             throw new Error(`${response.status}: ${await response.text()}`);
         }
+        return response;
+    }
+
+    private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
         // Hay respuestas sin cuerpo (204 al borrar, 202 al guardar reglas): no son JSON.
-        const text = await response.text();
+        const text = await (await this.send(path, init)).text();
         return (text ? JSON.parse(text) : undefined) as T;
     }
 
@@ -211,6 +215,17 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         const result = await this.request<{passed: boolean}>(
             `/snippets/${snippetId}/tests/${testCase.id}/run`, {method: "POST"});
         return result.passed ? "success" : "fail";
+    }
+
+    // El backend formatea lo guardado, no el texto del editor: por eso se exige guardar antes.
+    async formatSnippet(snippetId: string, content: string): Promise<string> {
+        const saved = await this.request<ApiSnippet>(`/snippets/${snippetId}`);
+        if (saved.content !== content) {
+            const message = "Guardá los cambios antes de formatear.";
+            throw new Error(`409: ${JSON.stringify({message})}`);
+        }
+        const response = await this.send(`/snippets/${snippetId}/download?formatted=true`);
+        return response.text();
     }
 
     getFormatRules(): Promise<Rule[]> {

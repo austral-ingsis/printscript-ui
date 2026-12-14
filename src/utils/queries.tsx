@@ -148,11 +148,13 @@ export const useModifyLintingRules = ({onSuccess}: {onSuccess: () => void}) => {
   );
 }
 
-export const useFormatSnippet = () => {
+export const useFormatSnippet = (snippetId: string) => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<string, Error, string>(
-      snippetContent => snippetOperations.formatSnippet(snippetContent)
+      content => snippetOperations.formatSnippet(snippetId, content),
+      {onError}
   );
 }
 
