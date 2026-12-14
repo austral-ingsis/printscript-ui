@@ -7,8 +7,16 @@ import {TestCaseResult} from "./queries.tsx";
 
 
 const API_URL = import.meta.env.VITE_API_URL;
-// La UI no elige versión: por ahora todos los snippets son PrintScript 1.1.
-const VERSION = "1.1";
+// Lo que devuelve GET /languages.
+type ApiLanguage = {
+    language: string;
+    versions: string[];
+    defaultVersion: string;
+};
+
+// El backend no informa la extensión de cada lenguaje, y la UI la usa para reconocer los archivos.
+const EXTENSIONS: Record<string, string> = {printscript: "ps"};
+const extensionOf = (language: string) => EXTENSIONS[language] ?? language;
 
 // Lo que devuelve snippet-service.
 type ApiSnippet = {
@@ -62,7 +70,7 @@ const toSnippet = (snippet: ApiSnippet): Snippet => ({
     name: snippet.name,
     content: snippet.content ?? "",
     language: snippet.language,
-    extension: "ps",
+    extension: extensionOf(snippet.language),
     compliance: COMPLIANCE[snippet.lintStatus] ?? "pending",
     author: snippet.ownerId,
 });
@@ -101,13 +109,16 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
     }
 
     async createSnippet(createSnippet: CreateSnippet): Promise<Snippet> {
+        const languages = await this.request<ApiLanguage[]>("/languages");
+        const language = languages.find((l) => l.language === createSnippet.language);
         const created = await this.request<ApiSnippet>("/snippets", {
             method: "POST",
             body: JSON.stringify({
                 name: createSnippet.name,
                 description: "",
-                language: "printscript",
-                version: VERSION,
+                language: createSnippet.language,
+                // La UI no tiene dónde elegir la versión: se usa la que el lenguaje marca por defecto.
+                version: language?.defaultVersion,
                 content: createSnippet.content,
             }),
         });
@@ -187,7 +198,8 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         return result.passed ? "success" : "fail";
     }
 
-    getFileTypes(): Promise<FileType[]> {
-        return Promise.resolve([{language: "printscript", extension: "ps"}]);
+    async getFileTypes(): Promise<FileType[]> {
+        const languages = await this.request<ApiLanguage[]>("/languages");
+        return languages.map(({language}) => ({language, extension: extensionOf(language)}));
     }
 }
