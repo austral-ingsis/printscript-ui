@@ -22,6 +22,8 @@ import {CreateSnippet, CreateSnippetWithLang} from "../../utils/snippet.ts";
 import {ModalWrapper} from "../common/ModalWrapper.tsx";
 import {useCreateSnippet, useGetFileTypes} from "../../utils/queries.tsx";
 import {queryClient} from "../../App.tsx";
+import {useSnackbarContext} from "../../contexts/snackbarContext.tsx";
+import {errorMessage} from "../../utils/errorMessage.ts";
 
 export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
     open: boolean,
@@ -36,6 +38,8 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
     })
     const {data: fileTypes} = useGetFileTypes();
 
+    const {createSnackbar} = useSnackbarContext()
+
     const handleCreateSnippet = async () => {
         const newSnippet: CreateSnippet = {
             name: snippetName,
@@ -43,8 +47,12 @@ export const AddSnippetModal = ({open, onClose, defaultSnippet}: {
             language: language,
             extension: fileTypes?.find((f) => f.language === language)?.extension ?? "prs"
         }
-        await createSnippet(newSnippet);
-        onClose();
+        try {
+            await createSnippet(newSnippet);
+            onClose();
+        } catch (error) {
+            createSnackbar('error', errorMessage(error));
+        }
     }
 
     useEffect(() => {
