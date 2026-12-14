@@ -22,9 +22,5 @@ jobs:
         run: |
           IMAGE=ghcr.io/ing-sis-grupo10/printscript-ui
           TAG=prod
-          docker build \
-            --build-arg VITE_AUTH0_DOMAIN=dev-zqv1opm1msxkndsc.us.auth0.com \
-            --build-arg VITE_AUTH0_CLIENT_ID=yg8CCYSHWGsk2fCXufJhbPFgl889tGWn \
-            --build-arg VITE_AUTH0_AUDIENCE=https://snippet-searcher-api \
-            -t $IMAGE:$TAG .
+          docker build -t $IMAGE:$TAG .
           docker push $IMAGE:$TAG
