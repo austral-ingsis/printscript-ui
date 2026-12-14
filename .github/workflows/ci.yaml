@@ -1,0 +1,21 @@
+name: CI
+on:
+  - pull_request
+  - workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+      # Cypress no se usa acá: se evita bajar su binario.
+      - run: npm ci
+        env:
+          CYPRESS_INSTALL_BINARY: 0
+      - run: npm run lint
+      - run: npm run build
