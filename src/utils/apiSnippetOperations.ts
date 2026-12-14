@@ -4,6 +4,7 @@ import {PaginatedUsers} from "./users.ts";
 import {FileType} from "../types/FileType.ts";
 import {TestCase} from "../types/TestCase.ts";
 import {TestCaseResult} from "./queries.tsx";
+import {Rule} from "../types/Rule.ts";
 
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -17,6 +18,18 @@ type ApiLanguage = {
 // El backend no informa la extensión de cada lenguaje, y la UI la usa para reconocer los archivos.
 const EXTENSIONS: Record<string, string> = {printscript: "ps"};
 const extensionOf = (language: string) => EXTENSIONS[language] ?? language;
+
+// Lo que devuelve y recibe /rules en snippet-service.
+type ApiRule = {
+    name: string;
+    enabled: boolean;
+    value: string | number | null;
+};
+
+type RuleKind = "lint" | "format";
+
+// La pantalla de reglas no tiene dónde elegir el lenguaje: por ahora configura PrintScript.
+const RULES_LANGUAGE = "printscript";
 
 // Lo que devuelve snippet-service.
 type ApiSnippet = {
@@ -93,7 +106,9 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         if (!response.ok) {
             throw new Error(`${response.status}: ${await response.text()}`);
         }
-        return response.status === 204 ? (undefined as T) : response.json();
+        // Hay respuestas sin cuerpo (204 al borrar, 202 al guardar reglas): no son JSON.
+        const text = await response.text();
+        return (text ? JSON.parse(text) : undefined) as T;
     }
 
     async listSnippetDescriptors(page: number, pageSize: number, snippetName?: string): Promise<PaginatedSnippets> {
@@ -196,6 +211,36 @@ export class ApiSnippetOperations extends FakeSnippetOperations {
         const result = await this.request<{passed: boolean}>(
             `/snippets/${snippetId}/tests/${testCase.id}/run`, {method: "POST"});
         return result.passed ? "success" : "fail";
+    }
+
+    getFormatRules(): Promise<Rule[]> {
+        return this.getRules("format");
+    }
+
+    getLintingRules(): Promise<Rule[]> {
+        return this.getRules("lint");
+    }
+
+    modifyFormatRule(newRules: Rule[]): Promise<Rule[]> {
+        return this.saveRules("format", newRules);
+    }
+
+    modifyLintingRule(newRules: Rule[]): Promise<Rule[]> {
+        return this.saveRules("lint", newRules);
+    }
+
+    private async getRules(kind: RuleKind): Promise<Rule[]> {
+        const rules = await this.request<ApiRule[]>(`/rules/${kind}?language=${RULES_LANGUAGE}`);
+        return rules.map(({name, enabled, value}) => ({id: name, name, isActive: enabled, value}));
+    }
+
+    private async saveRules(kind: RuleKind, rules: Rule[]): Promise<Rule[]> {
+        const body = rules.map(({name, isActive, value}) => ({name, enabled: isActive, value}));
+        await this.request<void>(`/rules/${kind}?language=${RULES_LANGUAGE}`, {
+            method: "PUT",
+            body: JSON.stringify(body),
+        });
+        return rules;
     }
 
     async getFileTypes(): Promise<FileType[]> {

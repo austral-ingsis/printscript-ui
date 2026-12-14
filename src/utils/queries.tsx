@@ -114,33 +114,37 @@ export type TestCaseResult = "success" | "fail"
 
 export const useGetFormatRules = () => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
-  return useQuery<Rule[], Error>('formatRules', () => snippetOperations.getFormatRules());
+  return useQuery<Rule[], Error>('formatRules', () => snippetOperations.getFormatRules(), {onError});
 }
 
 export const useModifyFormatRules = ({onSuccess}: {onSuccess: () => void}) => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<Rule[], Error, Rule[]>(
       rule => snippetOperations.modifyFormatRule(rule),
-      {onSuccess}
+      {onSuccess, onError}
   );
 }
 
 
 export const useGetLintingRules = () => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
-  return useQuery<Rule[], Error>('lintingRules', () => snippetOperations.getLintingRules());
+  return useQuery<Rule[], Error>('lintingRules', () => snippetOperations.getLintingRules(), {onError});
 }
 
 
 export const useModifyLintingRules = ({onSuccess}: {onSuccess: () => void}) => {
   const snippetOperations = useSnippetsOperations()
+  const onError = useShowError()
 
   return useMutation<Rule[], Error, Rule[]>(
       rule => snippetOperations.modifyLintingRule(rule),
-      {onSuccess}
+      {onSuccess, onError}
   );
 }
 
